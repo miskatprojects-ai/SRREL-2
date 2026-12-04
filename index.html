@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SRREL — Simple Booking for Freelancers</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          brand:   '#FF5E00',
+          ink:     '#0F172A',
+          surface: '#F8FAFC',
+          border:  '#E2E8F0',
+          danger:  '#EF4444',
+          success: '#10B981',
+        },
+        fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+        keyframes: {
+          fadeInUp: { '0%': { opacity: 0, transform: 'translateY(20px)' }, '100%': { opacity: 1, transform: 'translateY(0)' } },
+          fadeIn: { '0%': { opacity: 0 }, '100%': { opacity: 1 } },
+          scaleIn: { '0%': { opacity: 0, transform: 'scale(0.9)' }, '100%': { opacity: 1, transform: 'scale(1)' } },
+          slideDown: { '0%': { opacity: 0, transform: 'translateY(-10px)' }, '100%': { opacity: 1, transform: 'translateY(0)' } }
+        },
+        animation: {
+          fadeInUp: 'fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+          fadeIn: 'fadeIn 0.4s ease-out forwards',
+          scaleIn: 'scaleIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+          slideDown: 'slideDown 0.4s ease-out forwards'
+        }
+      },
+    },
+  };
+</script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+  html { font-family: 'Inter', system-ui, sans-serif; }
+  body { background: #FFFFFF; color: #0F172A; overflow-x: hidden; }
+  
+  /* Custom Scrollbar */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: #E2E8F0; border-radius: 4px; }
+  
+  /* Animation Delays */
+  .delay-1 { animation-delay: 0.1s; opacity: 0; }
+  .delay-2 { animation-delay: 0.2s; opacity: 0; }
+  .delay-3 { animation-delay: 0.3s; opacity: 0; }
+  .delay-4 { animation-delay: 0.4s; opacity: 0; }
+  .delay-5 { animation-delay: 0.5s; opacity: 0; }
+
+  /* SRREL Logo Typography */
+  .srrel-logo {
+    font-weight: 900;
+    letter-spacing: -2px;
+    font-size: 2.5rem;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+  }
+  .srrel-logo span { color: #0F172A; }
+  .srrel-logo .highlight { color: #FF5E00; }
+
+  /* Loader Screen */
+  #loader-screen {
+    position: fixed;
+    inset: 0;
+    background: #FFFFFF;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.6s ease-out, visibility 0.6s;
+  }
+  #loader-screen.hidden { opacity: 0; visibility: hidden; }
+</style>
+</head>
+<body class="min-h-screen">
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     ANIMATED LOADER (SRREL Logo Intro)
+════════════════════════════════════════════════════════════════════════ -->
+<div id="loader-screen">
+  <div class="srrel-logo scaleIn text-5xl md:text-7xl">
+    <span>S</span><span>R</span><span>R</span><span>E</span><span class="highlight">L</span>
+    <span class="ml-2 w-3 h-3 bg-brand rounded-full animate-pulse"></span>
+  </div>
+</div>
+
+<!-- ROOT APP -->
+<div id="app" class="opacity-0 transition-opacity duration-500"></div>
+
+<!-- MODAL HOST -->
+<div id="modal-root"></div>
+
+<!-- TOAST HOST -->
+<div id="toast-root" class="fixed bottom-6 right-6 z-[100] flex flex-col gap-2"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════════
+   ██ 1. API SERVICE (Phase 2 Ready) ██
+════════════════════════════════════════════════════════════════════════ */
+const apiService = (() => {
+  const KEYS = { session: 'srrel_session', bookings: 'srrel_bookings', services: 'srrel_services', profile: 'srrel_profile' };
+  const read = (k, f) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch { return f; } };
+  const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+  const uid = () => 'bk_' + Math.random().toString(36).slice(2, 10);
+  const delay = (ms = 200) => new Promise(r => setTimeout(r, ms));
+
+  function seedIfEmpty() {
+    if (!localStorage.getItem(KEYS.services)) {
+      write(KEYS.services, [
+        { id: 'svc_1', name: '30-Min Strategy Call', duration: 30, price: 25, color: '#FF5E00', active: true },
+        { id: 'svc_2', name: '60-Min Deep Dive Consult', duration: 60, price: 60, color: '#0F172A', active: true },
+        { id: 'svc_3', name: '15-Min Quick Intro', duration: 15, price: 0, color: '#10B981', active: true },
+      ]);
+    }
+    if (!localStorage.getItem(KEYS.bookings)) {
+      const today = new Date();
+      const d = (o) => { const t = new Date(today); t.setDate(t.getDate() + o); return t.toISOString().split('T')[0]; };
+      write(KEYS.bookings, [
+        { id: uid(), client: 'Ayesha Rahman', email: 'ayesha@example.com', date: d(0), time: '10:00', serviceId: 'svc_1', status: 'confirmed', notes: 'Discuss SaaS pricing', amount: 25 },
+        { id: uid(), client: 'Daniel Okafor', email: 'daniel@example.com', date: d(1), time: '14:30', serviceId: 'svc_2', status: 'pending', notes: 'Landing page audit', amount: 60 },
+        { id: uid(), client: 'Mei Tanaka', email: 'mei@example.com', date: d(2), time: '09:00', serviceId: 'svc_1', status: 'pending', notes: 'Contract review', amount: 25 },
+      ]);
+    }
+    if (!localStorage.getItem(KEYS.profile)) {
+      write(KEYS.profile, { name: 'Rahim Hasan', email: 'rahim.hasan@gmail.com', avatar: 'RH', slug: 'rahim-hasan', tagline: 'Freelance Product Designer' });
+    }
+  }
+  seedIfEmpty();
+
+  return {
+    async loginWithGoogleDemo() {
+      // [SUPABASE-READY] Replace with supabase.auth.signInWithOAuth({ provider: 'google' })
+      await delay(500);
+      write(KEYS.session, { user: read(KEYS.profile, null), loggedInAt: Date.now() });
+      return { data: true, error: null };
+    },
+    async getSession() {
+      // [SUPABASE-READY] Replace with supabase.auth.getSession()
+      return read(KEYS.session, null);
+    },
+    async logout() {
+      // [SUPABASE-READY] Replace with supabase.auth.signOut()
+      localStorage.removeItem(KEYS.session);
+    },
+    async fetchBookings() {
+      // [SUPABASE-READY] Replace with supabase.from('bookings').select('*')
+      await delay(150);
+      return { data: read(KEYS.bookings, []), error: null };
+    },
+    async createBooking(payload) {
+      // [SUPABASE-READY] Replace with supabase.from('bookings').insert(payload)
+      await delay(200);
+      const b = read(KEYS.bookings, []); b.push({ id: uid(), status: 'pending', ...payload }); write(KEYS.bookings, b);
+      return { data: true, error: null };
+    },
+    async updateBookingStatus(id, status) {
+      // [SUPABASE-READY] Replace with supabase.from('bookings').update({status}).eq('id', id)
+      await delay(100);
+      const b = read(KEYS.bookings, []); const i = b.findIndex(x => x.id === id);
+      if (i > -1) { b[i].status = status; write(KEYS.bookings, b); }
+      return { data: true, error: null };
+    },
+    async deleteBooking(id) {
+      // [SUPABASE-READY] Replace with supabase.from('bookings').delete().eq('id', id)
+      await delay(100);
+      write(KEYS.bookings, read(KEYS.bookings, []).filter(x => x.id !== id));
+      return { data: true, error: null };
+    },
+    async fetchServices() {
+      await delay(100);
+      return { data: read(KEYS.services, []), error: null };
+    },
+    async fetchProfile() {
+      await delay(80);
+      return { data: read(KEYS.profile, null), error: null };
+    }
+  };
+})();
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ██ 2. UTILITIES & UI HELPERS ██
+════════════════════════════════════════════════════════════════════════ */
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+const toast = (msg, type = 'success') => {
+  const colors = { success: 'bg-success', error: 'bg-danger', info: 'bg-ink' };
+  const el = document.createElement('div');
+  el.className = `${colors[type]} text-white px-5 py-3 rounded-xl shadow-lg text-sm font-medium animate-slideDown`;
+  el.textContent = msg;
+  $('#toast-root').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3000);
+};
+
+const fmtDate = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+const fmtTime = (t) => { const [h, m] = t.split(':').map(Number); const ampm = h >= 12 ? 'PM' : 'AM'; const hr = h % 12 || 12; return `${hr}:${String(m).padStart(2,'0')} ${ampm}`; };
+const statusBadge = (s) => {
+  const map = { confirmed: 'bg-emerald-50 text-emerald-700 border-emerald-200', pending: 'bg-amber-50 text-amber-700 border-amber-200', cancelled: 'bg-red-50 text-red-700 border-red-200' };
+  return `<span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${map[s] || ''}">${s}</span>`;
+};
+
+function openModal(html) {
+  const root = $('#modal-root');
+  root.innerHTML = `
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fadeIn">
+      <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" data-close></div>
+      <div class="relative w-full max-w-lg bg-white rounded-2xl p-6 max-h-[90vh] overflow-y-auto shadow-2xl animate-scaleIn">${html}</div>
+    </div>`;
+  $$('[data-close]', root).forEach(el => el.addEventListener('click', closeModal));
+}
+const closeModal = () => { $('#modal-root').innerHTML = ''; };
+
+/* Policy Modal */
+function openPolicyModal(type) {
+  const policies = {
+    privacy: { title: 'Privacy Policy', content: 'At SRREL, we take your privacy seriously. We only collect necessary data (name, email) to provide booking services. We never sell your data.' },
+    terms: { title: 'Terms of Service', content: 'By using SRREL, you agree to use the platform responsibly. You are responsible for honoring your scheduled appointments.' },
+    cookies: { title: 'Cookie Policy', content: 'We use essential cookies to keep you logged in and remember your preferences.' },
+    gdpr: { title: 'GDPR', content: 'If you are in the EEA, you have the right to access, update, or delete your personal information.' }
+  };
+  openModal(`
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="font-bold text-xl">${policies[type].title}</h3>
+      <button data-close class="text-slate-400 hover:text-ink text-xl">&times;</button>
+    </div>
+    <p class="text-sm text-slate-600 leading-relaxed">${policies[type].content}</p>
+    <button data-close class="mt-6 w-full bg-ink text-white py-2.5 rounded-lg text-sm font-semibold">Close</button>
+  `);
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ██ 3. ROUTER & STATE ██
+════════════════════════════════════════════════════════════════════════ */
+const state = {
+  page: 'landing',
+  profile: null,
+  bookings: [],
+  services: [],
+  sidebarOpen: false
+};
+
+async function bootstrap() {
+  const session = await apiService.getSession();
+  if (!session) {
+    state.page = 'landing';
+    renderApp();
+  } else {
+    state.profile = (await apiService.fetchProfile()).data;
+    state.bookings = (await apiService.fetchBookings()).data;
+    state.services = (await apiService.fetchServices()).data;
+    state.page = 'overview';
+    renderApp();
+  }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ██ 4. MAIN RENDER ██
+════════════════════════════════════════════════════════════════════════ */
+function renderApp() {
+  if (state.page === 'landing' || state.page === 'login' || state.page === 'signup') {
+    renderLanding();
+  } else {
+    renderDashboard();
+  }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ██ 5. LANDING PAGE (with Login/Signup & Footer) ██
+════════════════════════════════════════════════════════════════════════ */
+function renderLanding() {
+  $('#app').innerHTML = `
+    <div class="min-h-screen flex flex-col animate-fadeIn">
+      
+      <!-- TOP NAVIGATION -->
+      <nav class="border-b border-border px-6 md:px-12 py-4 flex items-center justify-between sticky top-0 bg-white/90 backdrop-blur z-40 animate-slideDown">
+        <div class="srrel-logo text-3xl cursor-pointer" onclick="state.page='landing'; renderApp();">
+          <span>S</span><span>R</span><span>R</span><span>E</span><span class="highlight">L</span>
+        </div>
+        <div class="flex items-center gap-4">
+          <button onclick="state.page='login'; renderApp();" class="text-sm font-semibold text-slate-600 hover:text-ink transition">Log In</button>
+          <button onclick="state.page='signup'; renderApp();" class="text-sm font-semibold bg-brand text-white px-5 py-2.5 rounded-lg hover:opacity-90 transition shadow-sm">Sign Up Free</button>
+        </div>
+      </nav>
+
+      <!-- HERO -->
+      <section class="flex-1 max-w-6xl w-full mx-auto px-6 md:px-12 pt-20 pb-24 text-center">
+        <div class="inline-block px-3 py-1 rounded-full bg-orange-50 text-brand text-xs font-semibold mb-6 border border-orange-100 animate-fadeInUp delay-1">
+          ✨ Built for modern freelancers
+        </div>
+        <h1 class="text-4xl md:text-6xl font-extrabold tracking-tight leading-tight mb-6 animate-fadeInUp delay-2">
+          Your bookings,<br class="hidden md:block"> <span class="text-brand">finally simple.</span>
+        </h1>
+        <p class="text-lg text-slate-500 max-w-xl mx-auto mb-10 animate-fadeInUp delay-3">
+          A lightweight GoHighLevel alternative. Share one link, let clients book, and manage everything from a clean dashboard. No bloat. No learning curve.
+        </p>
+        <div class="flex flex-col sm:flex-row gap-3 justify-center animate-fadeInUp delay-4">
+          <button onclick="state.page='login'; renderApp();" class="inline-flex items-center justify-center gap-2 bg-ink text-white px-7 py-4 rounded-xl font-semibold hover:opacity-90 transition shadow-lg">
+            Get Started
+          </button>
+          <button onclick="state.page='login'; renderApp();" class="inline-flex items-center justify-center gap-2 border border-border bg-white text-ink px-7 py-4 rounded-xl font-semibold hover:bg-surface transition">
+            View Demo
+          </button>
+        </div>
+
+        <!-- FEATURES -->
+        <div class="grid md:grid-cols-3 gap-6 mt-24 max-w-4xl mx-auto text-left animate-fadeInUp delay-5">
+          ${[
+            ['📅', 'One booking link', 'Share a single URL. Clients pick a service + time. Done.'],
+            ['⚡', 'Real-time dashboard', 'Confirm, reschedule, cancel — all in one clean view.'],
+            ['🎨', 'Client-facing polish', 'A public booking page that matches your brand.'],
+          ].map(([icon, title, desc]) => `
+            <div class="bg-white border border-border p-6 rounded-2xl hover:shadow-lg transition duration-300">
+              <div class="text-3xl mb-3">${icon}</div>
+              <div class="font-bold mb-1">${title}</div>
+              <div class="text-sm text-slate-500 leading-relaxed">${desc}</div>
+            </div>
+          `).join('')}
+        </div>
+      </section>
+
+      <!-- FOOTER -->
+      <footer class="border-t border-border bg-surface mt-auto">
+        <div class="max-w-6xl mx-auto px-6 md:px-12 py-12">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-8 mb-12">
+            <div class="col-span-2 md:col-span-1">
+              <div class="srrel-logo text-2xl mb-4"><span>S</span><span>R</span><span>R</span><span>E</span><span class="highlight">L</span></div>
+              <p class="text-sm text-slate-500 mb-4">The simplest booking platform for modern freelancers.</p>
+              <div class="text-xs text-slate-400">© ${new Date().getFullYear()} SRREL Inc.</div>
+            </div>
+            <div>
+              <h4 class="font-bold text-sm mb-4">Product</h4>
+              <ul class="space-y-2 text-sm text-slate-500">
+                <li><a href="#" class="hover:text-brand transition">Features</a></li>
+                <li><a href="#" class="hover:text-brand transition">Pricing</a></li>
+                <li><a href="#" class="hover:text-brand transition">Integrations</a></li>
+              </ul>
+            </div>
+            <div>
+              <h4 class="font-bold text-sm mb-4">Company</h4>
+              <ul class="space-y-2 text-sm text-slate-500">
+                <li><a href="#" class="hover:text-brand transition">About Us</a></li>
+                <li><a href="#" class="hover:text-brand transition">Contact</a></li>
+                <li><a href="#" class="hover:text-brand transition">Careers</a></li>
+              </ul>
+            </div>
+            <div>
+              <h4 class="font-bold text-sm mb-4">Legal</h4>
+              <ul class="space-y-2 text-sm text-slate-500">
+                <li><a href="#" onclick="openPolicyModal('privacy'); return false;" class="hover:text-brand transition">Privacy Policy</a></li>
+                <li><a href="#" onclick="openPolicyModal('terms'); return false;" class="hover:text-brand transition">Terms of Service</a></li>
+                <li><a href="#" onclick="openPolicyModal('cookies'); return false;" class="hover:text-brand transition">Cookie Policy</a></li>
+                <li><a href="#" onclick="openPolicyModal('gdpr'); return false;" class="hover:text-brand transition">GDPR</a></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </div>`;
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ██ 6. DASHBOARD ██
+════════════════════════════════════════════════════════════════════════ */
+const NAV = [
+  { id: 'overview', label: 'Overview', icon: '📊' },
+  { id: 'calendar', label: 'Calendar', icon: '📅' },
+  { id: 'bookings', label: 'Bookings', icon: '🗂️' },
+  { id: 'services', label: 'Services', icon: '🧾' },
+];
+
+function renderDashboard() {
+  $('#app').innerHTML = `
+    <div class="min-h-screen flex animate-fadeIn">
+      <!-- SIDEBAR -->
+      <aside id="sidebar" class="fixed md:static z-40 inset-y-0 left-0 w-64 bg-white border-r border-border flex flex-col -translate-x-full md:translate-x-0 transition-transform duration-300">
+        <div class="px-6 py-5 border-b border-border flex items-center">
+          <div class="srrel-logo text-2xl cursor-pointer" onclick="go('overview')"><span>S</span><span>R</span><span>R</span><span>E</span><span class="highlight">L</span></div>
+        </div>
+        <nav class="flex-1 p-3 space-y-1">
+          ${NAV.map(n => `
+            <button data-nav="${n.id}" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-surface transition">
+              <span>${n.icon}</span><span>${n.label}</span>
+            </button>
+          `).join('')}
+        </nav>
+        <div class="p-3 border-t border-border">
+          <button id="logout-btn" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-surface transition">
+            <span>↩️</span><span>Logout</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- MAIN CONTENT -->
+      <div class="flex-1 min-w-0 flex flex-col">
+        <header class="sticky top-0 z-20 bg-white/80 backdrop-blur border-b border-border px-4 md:px-8 py-3 flex items-center justify-between gap-3 animate-slideDown">
+          <div class="flex items-center gap-3">
+            <button id="menu-toggle" class="md:hidden p-2 rounded-lg hover:bg-surface">☰</button>
+            <h2 id="page-title" class="font-bold text-lg">Overview</h2>
+          </div>
+          <div class="flex items-center gap-3">
+            <button id="new-booking" class="hidden sm:inline-flex items-center gap-2 bg-brand text-white px-4 py-2 rounded-lg text-sm font-semibold hover:opacity-90 transition shadow-sm">
+              <span>+</span> New Booking
+            </button>
+            <div class="flex items-center gap-2 pl-3 border-l border-border">
+              <div class="w-9 h-9 rounded-full bg-brand/10 text-brand flex items-center justify-center font-bold text-sm">${state.profile?.avatar || 'RH'}</div>
+              <div class="hidden sm:block leading-tight">
+                <div class="text-sm font-semibold">${state.profile?.name || ''}</div>
+                <div class="text-xs text-slate-500">${state.profile?.email || ''}</div>
+              </div>
+            </div>
+          </div>
+        </header>
+        <main id="page-content" class="p-4 md:p-8 flex-1 bg-surface"></main>
+      </div>
+    </div>`;
+
+  $$('.nav-btn').forEach(b => b.addEventListener('click', () => go(b.dataset.nav)));
+  $('#logout-btn').addEventListener('click', async () => {
+    await apiService.logout(); toast('Logged out', 'info'); bootstrap();
+  });
+  $('#new-booking').addEventListener('click', openBookingModal);
+  $('#menu-toggle').addEventListener('click', () => {
+    const s = $('#sidebar');
+    s.classList.toggle('-translate-x-full');
+  });
+
+  go('overview');
+}
+
+function go(page) {
+  state.page = page;
+  const titles = { overview: 'Overview', calendar: 'Calendar', bookings: 'Bookings', services: 'Services' };
+  $('#page-title').textContent = titles[page] || page;
+  $$('.nav-btn').forEach(b => {
+    const active = b.dataset.nav === page;
+    b.classList.toggle('bg-brand', active); b.classList.toggle('text-white', active); b.classList.toggle('text-slate-600', !active);
+  });
+  renderPage();
+}
+
+async function renderPage() {
+  state.bookings = (await apiService.fetchBookings()).data;
+  state.services = (await apiService.fetchServices()).data;
+  const c = $('#page-content');
+  c.classList.remove('animate-fadeInUp');
+  void c.offsetWidth; // trigger reflow
+  c.classList.add('animate-fadeInUp');
+
+  if (state.page === 'overview') c.innerHTML = pageOverview();
+  if (state.page === 'calendar') c.innerHTML = pageCalendar();
+  if (state.page === 'bookings') c.innerHTML = pageBookings();
+  if (state.page === 'services') c.innerHTML = pageServices();
+  wirePage();
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ██ 7. DASHBOARD PAGES ██
+════════════════════════════════════════════════════════════════════════ */
+function pageOverview() {
+  const today = new Date().toISOString().split('T')[0];
+  const todayCount = state.bookings.filter(b => b.date === today && b.status !== 'cancelled').length;
+  const pending = state.bookings.filter(b => b.status === 'pending').length;
+  const earnings = state.bookings.filter(b => b.status === 'confirmed').reduce((s, b) => s + (b.amount || 0), 0);
+
+  return `
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      ${[
+        { label: "Today's Bookings", value: todayCount, accent: 'text-brand' },
+        { label: 'Upcoming Sessions', value: state.bookings.filter(b => b.date >= today && b.status === 'confirmed').length, accent: 'text-emerald-600' },
+        { label: 'Pending Requests', value: pending, accent: 'text-amber-600' },
+        { label: 'Total Earnings', value: `$${earnings}`, accent: 'text-ink' },
+      ].map(c => `
+        <div class="bg-white border border-border rounded-2xl p-5 hover:shadow-md transition">
+          <div class="text-xs font-medium text-slate-500 mb-1">${c.label}</div>
+          <div class="text-3xl font-extrabold ${c.accent}">${c.value}</div>
+        </div>
+      `).join('')}
+    </div>
+    <div class="bg-white border border-border rounded-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-border flex justify-between items-center">
+        <h3 class="font-bold">Upcoming Bookings</h3>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-surface text-slate-500 text-left text-xs uppercase">
+            <tr><th class="px-5 py-3">Client</th><th class="px-5 py-3">Date</th><th class="px-5 py-3">Time</th><th class="px-5 py-3">Status</th><th class="px-5 py-3 text-right">Actions</th></tr>
+          </thead>
+          <tbody>
+            ${state.bookings.length === 0 ? `<tr><td colspan="5" class="px-5 py-10 text-center text-slate-400">No bookings yet.</td></tr>` :
+              state.bookings.slice(0,5).map(b => `
+              <tr class="border-t border-border hover:bg-surface/50">
+                <td class="px-5 py-3 font-medium">${b.client}</td>
+                <td class="px-5 py-3">${fmtDate(b.date)}</td>
+                <td class="px-5 py-3">${fmtTime(b.time)}</td>
+                <td class="px-5 py-3">${statusBadge(b.status)}</td>
+                <td class="px-5 py-3 text-right whitespace-nowrap">
+                  ${b.status === 'pending' ? `<button data-confirm="${b.id}" class="text-emerald-600 font-semibold hover:underline mr-3">Confirm</button>` : ''}
+                  <button data-cancel="${b.id}" class="text-danger font-semibold hover:underline">Cancel</button>
+                </td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function pageCalendar() {
+  const m = new Date().getMonth(), y = new Date().getFullYear();
+  const firstDay = new Date(y, m, 1).getDay();
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const monthName = new Date(y, m).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  
+  const bookingsByDate = {};
+  state.bookings.forEach(b => { if (b.status !== 'cancelled') (bookingsByDate[b.date] ||= []).push(b); });
+
+  let cells = [];
+  for (let i = 0; i < firstDay; i++) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    cells.push({ d, iso, bookings: bookingsByDate[iso] || [] });
+  }
+
+  return `
+    <div class="flex items-center justify-between mb-6">
+      <h3 class="font-bold text-lg">${monthName}</h3>
+    </div>
+    <div class="bg-white border border-border rounded-2xl p-4">
+      <div class="grid grid-cols-7 gap-1 mb-2">
+        ${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d => `<div class="text-center text-xs font-semibold text-slate-400 py-1">${d}</div>`).join('')}
+      </div>
+      <div class="grid grid-cols-7 gap-1">
+        ${cells.map(c => {
+          if (!c) return `<div></div>`;
+          const booked = c.bookings.length > 0;
+          return `
+            <div class="aspect-square rounded-lg border border-border p-1.5 ${booked ? 'bg-red-50 border-red-200' : 'bg-emerald-50/40 border-emerald-200'}">
+              <div class="text-xs ${booked ? 'text-red-600' : 'text-emerald-700'} font-bold">${c.d}</div>
+              ${booked ? `<div class="mt-1 text-[10px] truncate text-red-700">${c.bookings.length} booked</div>` : `<div class="mt-1 text-[10px] text-emerald-600">Free</div>`}
+            </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+}
+
+function pageBookings() {
+  return `
+    <div class="bg-white border border-border rounded-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-border flex justify-between items-center">
+        <h3 class="font-bold">All Bookings</h3>
+        <span class="text-xs text-slate-500">${state.bookings.length} total</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-surface text-slate-500 text-left text-xs uppercase">
+            <tr><th class="px-5 py-3">Client</th><th class="px-5 py-3">Date</th><th class="px-5 py-3">Time</th><th class="px-5 py-3">Amount</th><th class="px-5 py-3">Status</th><th class="px-5 py-3 text-right">Actions</th></tr>
+          </thead>
+          <tbody>
+            ${state.bookings.length === 0 ? `<tr><td colspan="6" class="px-5 py-10 text-center text-slate-400">No bookings.</td></tr>` :
+              state.bookings.map(b => `
+              <tr class="border-t border-border hover:bg-surface/50">
+                <td class="px-5 py-3 font-medium">${b.client}</td>
+                <td class="px-5 py-3">${fmtDate(b.date)}</td>
+                <td class="px-5 py-3">${fmtTime(b.time)}</td>
+                <td class="px-5 py-3">$${b.amount}</td>
+                <td class="px-5 py-3">${statusBadge(b.status)}</td>
+                <td class="px-5 py-3 text-right whitespace-nowrap">
+                  ${b.status === 'pending' ? `<button data-confirm="${b.id}" class="text-emerald-600 font-semibold hover:underline mr-3">Confirm</button>` : ''}
+                  <button data-cancel="${b.id}" class="text-danger font-semibold hover:underline">Cancel</button>
+                </td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function pageServices() {
+  return `
+    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+      ${state.services.map(s => `
+        <div class="bg-white border border-border rounded-2xl p-5 hover:shadow-md transition">
+          <div class="flex items-start justify-between mb-3">
+            <div class="w-10 h-10 rounded-lg flex items-center justify-center text-white font-bold" style="background:${s.color}">${s.name[0]}</div>
+            <div class="text-right">
+              <div class="font-bold text-lg">${s.price === 0 ? 'Free' : '$' + s.price}</div>
+              <div class="text-xs text-slate-500">${s.duration} min</div>
+            </div>
+          </div>
+          <div class="font-semibold">${s.name}</div>
+        </div>
+      `).join('')}
+    </div>`;
+}
+
+function wirePage() {
+  $$('[data-confirm]').forEach(b => b.addEventListener('click', async () => {
+    await apiService.updateBookingStatus(b.dataset.confirm, 'confirmed'); toast('Booking confirmed'); renderPage();
+  }));
+  $$('[data-cancel]').forEach(b => b.addEventListener('click', async () => {
+    if (!confirm('Cancel this booking?')) return;
+    await apiService.updateBookingStatus(b.dataset.cancel, 'cancelled'); toast('Cancelled', 'info'); renderPage();
+  }));
+}
+
+function openBookingModal() {
+  openModal(`
+    <h3 class="font-bold text-lg mb-4">New Manual Booking</h3>
+    <form id="book-form" class="space-y-4">
+      <div><label class="text-xs font-semibold text-slate-500 mb-1 block">Client name</label><input name="client" required class="w-full border border-border rounded-lg px-3 py-2 text-sm" /></div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="text-xs font-semibold text-slate-500 mb-1 block">Date</label><input name="date" type="date" required class="w-full border border-border rounded-lg px-3 py-2 text-sm" /></div>
+        <div><label class="text-xs font-semibold text-slate-500 mb-1 block">Time</label><input name="time" type="time" required class="w-full border border-border rounded-lg px-3 py-2 text-sm" /></div>
+      </div>
+      <button type="submit" class="w-full bg-brand text-white py-2.5 rounded-lg text-sm font-semibold hover:opacity-90">Create Booking</button>
+    </form>
+  `);
+  $('#book-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    await apiService.createBooking({ client: fd.get('client'), date: fd.get('date'), time: fd.get('time'), amount: 0, status: 'confirmed' });
+    closeModal(); toast('Booking created'); renderPage();
+  });
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ██ 8. INITIALIZATION ██
+════════════════════════════════════════════════════════════════════════ */
+window.addEventListener('DOMContentLoaded', () => {
+  // Hide loader after animation
+  setTimeout(() => {
+    document.getElementById('loader-screen').classList.add('hidden');
+    document.getElementById('app').classList.remove('opacity-0');
+    bootstrap();
+  }, 1500); // 1.5 seconds logo intro
+});
+</script>
+</body>
+  </html>
