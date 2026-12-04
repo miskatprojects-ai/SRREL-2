@@ -1,217 +1,47 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>SRREL — Simple Booking for Freelancers</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<script>
-  tailwind.config = {
-    theme: {
-      extend: {
-        colors: { brand: '#FF5E00', ink: '#0F172A', surface: '#F8FAFC', border: '#E2E8F0', danger: '#EF4444', success: '#10B981' },
-        fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
-        keyframes: {
-          fadeInUp: { '0%': { opacity: 0, transform: 'translateY(20px)' }, '100%': { opacity: 1, transform: 'translateY(0)' } },
-          fadeIn: { '0%': { opacity: 0 }, '100%': { opacity: 1 } },
-          scaleIn: { '0%': { opacity: 0, transform: 'scale(0.9)' }, '100%': { opacity: 1, transform: 'scale(1)' } }
-        },
-        animation: {
-          fadeInUp: 'fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards',
-          fadeIn: 'fadeIn 0.4s ease-out forwards',
-          scaleIn: 'scaleIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards'
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SRREL — Freelancer Booking Software</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: { brand: '#FF5E00', ink: '#0F172A', surface: '#F8FAFC', border: '#E2E8F0', danger: '#EF4444', success: '#10B981' },
+                    fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+                }
+            }
         }
-      }
-    }
-  }
-</script>
-<style>
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-  html { font-family: 'Inter', system-ui, sans-serif; }
-  body { background: #FFFFFF; color: #0F172A; overflow-x: hidden; }
-  .delay-1 { animation-delay: 0.1s; opacity: 0; }
-  .delay-2 { animation-delay: 0.2s; opacity: 0; }
-  .delay-3 { animation-delay: 0.3s; opacity: 0; }
-  #loader-screen { position: fixed; inset: 0; background: #FFF; z-index: 9999; display: flex; align-items: center; justify-content: center; transition: opacity 0.5s; }
-  #loader-screen.hidden { opacity: 0; visibility: hidden; }
-</style>
+    </script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
 </head>
-<body class="min-h-screen">
+<body class="min-h-screen bg-white text-ink">
 
-<!-- LOADER WITH SVG LOGO -->
-<div id="loader-screen">
-  <div class="animate-scaleIn text-center">
-    <!-- CSS/SVG Logo -->
-    <svg width="150" height="40" viewBox="0 0 150 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M10 20H30M35 10L45 20H90M95 20H120L130 30M100 20H105" stroke="#0F172A" stroke-width="4" stroke-linecap="round"/>
-      <circle cx="70" cy="20" r="4" fill="#0F172A"/>
-      <text x="10" y="35" font-family="Arial" font-weight="900" font-size="28" fill="#0F172A" letter-spacing="-1">SRREL</text>
-    </svg>
-  </div>
-</div>
-
-<div id="app" class="opacity-0 transition-opacity duration-500"></div>
-<div id="modal-root"></div>
-<div id="toast-root" class="fixed bottom-6 right-6 z-[100] flex flex-col gap-2"></div>
-
-<script>
-// 1. API SERVICE
-const apiService = (() => {
-  const KEYS = { session: 'srrel_session', bookings: 'srrel_bookings', services: 'srrel_services', profile: 'srrel_profile' };
-  const read = (k, f) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch { return f; } };
-  const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
-  const uid = () => 'bk_' + Math.random().toString(36).slice(2, 10);
-  const delay = (ms = 200) => new Promise(r => setTimeout(r, ms));
-
-  function seedIfEmpty() {
-    if (!localStorage.getItem(KEYS.services)) write(KEYS.services, [
-      { id: 'svc_1', name: '30-Min Strategy Call', duration: 30, price: 25, color: '#FF5E00' },
-      { id: 'svc_2', name: '60-Min Deep Dive Consult', duration: 60, price: 60, color: '#0F172A' },
-    ]);
-    if (!localStorage.getItem(KEYS.bookings)) {
-      const d = (o) => { const t = new Date(); t.setDate(t.getDate() + o); return t.toISOString().split('T')[0]; };
-      write(KEYS.bookings, [
-        { id: uid(), client: 'Ayesha Rahman', date: d(0), time: '10:00', serviceId: 'svc_1', status: 'confirmed', amount: 25 },
-        { id: uid(), client: 'Daniel Okafor', date: d(1), time: '14:30', serviceId: 'svc_2', status: 'pending', amount: 60 },
-      ]);
-    }
-    if (!localStorage.getItem(KEYS.profile)) write(KEYS.profile, { name: 'Rahim Hasan', email: 'rahim@gmail.com', avatar: 'RH', slug: 'rahim-hasan', tagline: 'Freelance Designer' });
-  }
-  seedIfEmpty();
-
-  return {
-    async loginWithGoogleDemo() { await delay(500); write(KEYS.session, { loggedInAt: Date.now() }); },
-    async getSession() { return read(KEYS.session, null); },
-    async logout() { localStorage.removeItem(KEYS.session); },
-    async fetchBookings() { await delay(100); return { data: read(KEYS.bookings, []) }; },
-    async createBooking(payload) { const b = read(KEYS.bookings, []); b.push({ id: uid(), status: 'pending', ...payload }); write(KEYS.bookings, b); },
-    async updateBookingStatus(id, status) { const b = read(KEYS.bookings, []); const i = b.findIndex(x => x.id === id); if (i > -1) { b[i].status = status; write(KEYS.bookings, b); } },
-    async fetchServices() { return { data: read(KEYS.services, []) }; },
-    async fetchProfile() { return { data: read(KEYS.profile, null) }; }
-  };
-})();
-
-// 2. UTILS
-const $ = (s, r=document) => r.querySelector(s);
-const $$ = (s, r=document) => [...r.querySelectorAll(s)];
-const toast = (msg, type='success') => {
-  const c = { success: 'bg-success', error: 'bg-danger', info: 'bg-ink' };
-  const el = document.createElement('div');
-  el.className = `${c[type]} text-white px-4 py-2 rounded-lg text-sm animate-fadeInUp fixed top-4 right-4 z-50 shadow-lg`;
-  el.textContent = msg; document.body.appendChild(el);
-  setTimeout(() => el.remove(), 3000);
-};
-const fmtDate = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-const fmtTime = (t) => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2,'0')} ${h >= 12 ? 'PM' : 'AM'}`; };
-
-// SVG Logo (Reusable HTML)
-const logoSVG = `<svg width="100" height="28" viewBox="0 0 150 40" fill="none"><path d="M10 20H30M35 10L45 20H90M95 20H120L130 30M100 20H105" stroke="#0F172A" stroke-width="4" stroke-linecap="round"/><circle cx="70" cy="20" r="4" fill="#0F172A"/><text x="10" y="35" font-family="Arial" font-weight="900" font-size="28" fill="#0F172A" letter-spacing="-1">SRREL</text></svg>`;
-
-function openModal(html) {
-  $('#modal-root').innerHTML = `<div class="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fadeIn"><div class="absolute inset-0 bg-black/40" onclick="closeModal()"></div><div class="relative w-full max-w-md bg-white rounded-2xl p-6 shadow-2xl animate-scaleIn">${html}</div></div>`;
-}
-const closeModal = () => $('#modal-root').innerHTML = '';
-
-// 3. STATE & ROUTER
-const state = { page: 'landing', profile: null, bookings: [], services: [] };
-
-async function handleLogin() { await apiService.loginWithGoogleDemo(); toast('Welcome!'); bootstrap(); }
-async function handleLogout() { await apiService.logout(); bootstrap(); }
-
-async function bootstrap() {
-  const sess = await apiService.getSession();
-  if (!sess) { state.page = 'landing'; renderApp(); } 
-  else {
-    state.profile = (await apiService.fetchProfile()).data;
-    state.bookings = (await apiService.fetchBookings()).data;
-    state.services = (await apiService.fetchServices()).data;
-    state.page = 'overview'; renderApp();
-  }
-}
-const renderApp = () => state.page === 'landing' ? renderLanding() : renderDashboard();
-
-// 4. LANDING
-function renderLanding() {
-  $('#app').innerHTML = `
-    <div class="min-h-screen flex flex-col animate-fadeIn">
-      <nav class="border-b border-border px-6 py-4 flex items-center justify-between bg-white sticky top-0 z-40">
-        <div>${logoSVG}</div>
-        <div class="flex gap-3">
-          <button onclick="handleLogin()" class="text-sm font-semibold text-slate-600">Log In</button>
-          <button onclick="handleLogin()" class="text-sm font-semibold bg-brand text-white px-4 py-2 rounded-lg">Sign Up</button>
+    <!-- LOGO LOADER -->
+    <div id="loader-screen">
+        <div class="animate-scaleIn">
+            <!-- SVG Logo -->
+            <svg width="200" height="50" viewBox="0 0 150 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M10 20H30M35 10L45 20H90M95 20H120L130 30M100 20H105" stroke="#0F172A" stroke-width="4" stroke-linecap="round"/>
+                <circle cx="70" cy="20" r="4" fill="#0F172A"/>
+                <text x="10" y="35" font-family="Inter" font-weight="900" font-size="28" fill="#0F172A" letter-spacing="-1">SRREL</text>
+            </svg>
         </div>
-      </nav>
-      <section class="flex-1 max-w-4xl mx-auto px-6 pt-16 pb-20 text-center">
-        <h1 class="text-4xl font-extrabold mb-4 animate-fadeInUp delay-1">Your bookings, <span class="text-brand">finally simple.</span></h1>
-        <p class="text-slate-500 mb-8 animate-fadeInUp delay-2">A lightweight GoHighLevel alternative for freelancers.</p>
-        <button onclick="handleLogin()" class="bg-ink text-white px-6 py-3 rounded-xl font-semibold animate-fadeInUp delay-3">Continue with Google (Demo)</button>
-      </section>
-      <footer class="border-t border-border bg-surface p-6 text-center text-sm text-slate-500">
-        © ${new Date().getFullYear()} SRREL Inc. All rights reserved.
-      </footer>
-    </div>`;
-}
-
-// 5. DASHBOARD
-const NAV = [{ id: 'overview', label: 'Overview', icon: '📊' }, { id: 'bookings', label: 'Bookings', icon: '🗂️' }, { id: 'link', label: 'Booking Link', icon: '🔗' }];
-
-function renderDashboard() {
-  $('#app').innerHTML = `
-    <div class="min-h-screen flex animate-fadeIn bg-surface">
-      <aside class="fixed md:static z-40 inset-y-0 left-0 w-64 bg-white border-r border-border flex flex-col -translate-x-full md:translate-x-0 transition-transform">
-        <div class="p-5 border-b border-border">${logoSVG}</div>
-        <nav class="flex-1 p-3 space-y-1">
-          ${NAV.map(n => `<button onclick="go('${n.id}')" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-surface">${n.icon} ${n.label}</button>`).join('')}
-        </nav>
-        <div class="p-3 border-t border-border">
-          <button onclick="handleLogout()" class="w-full text-left px-3 py-2 text-sm text-slate-600">↩️ Logout</button>
-        </div>
-      </aside>
-      <div class="flex-1 flex flex-col h-screen overflow-hidden">
-        <header class="bg-white border-b border-border px-4 py-3 flex justify-between items-center">
-          <h2 id="title" class="font-bold text-lg">Overview</h2>
-          <div class="text-sm font-semibold">${state.profile?.name}</div>
-        </header>
-        <main id="content" class="p-4 flex-1 overflow-y-auto"></main>
-      </div>
-    </div>`;
-  go('overview');
-}
-
-function go(page) {
-  state.page = page;
-  $('#title').textContent = page.charAt(0).toUpperCase() + page.slice(1);
-  const c = $('#content');
-  if (page === 'overview') c.innerHTML = `
-    <div class="grid grid-cols-2 gap-3 mb-6">
-      <div class="bg-white p-4 rounded-xl border border-border"><div class="text-xs text-slate-500">Today</div><div class="text-2xl font-bold text-brand">${state.bookings.filter(b=>b.date===new Date().toISOString().split('T')[0]).length}</div></div>
-      <div class="bg-white p-4 rounded-xl border border-border"><div class="text-xs text-slate-500">Earnings</div><div class="text-2xl font-bold">$${state.bookings.reduce((s,b)=>s+(b.amount||0),0)}</div></div>
     </div>
-    <div class="bg-white border border-border rounded-xl overflow-hidden">
-      ${state.bookings.map(b => `
-        <div class="p-4 border-b border-border flex justify-between items-center">
-          <div><div class="font-semibold">${b.client}</div><div class="text-xs text-slate-500">${fmtDate(b.date)} at ${fmtTime(b.time)}</div></div>
-          <span class="text-xs px-2 py-1 rounded-full ${b.status === 'confirmed' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${b.status}</span>
-        </div>
-      `).join('')}
-    </div>`;
-  if (page === 'link') c.innerHTML = `
-    <div class="bg-white p-6 rounded-xl border border-border text-center">
-      <h3 class="font-bold mb-2">Your Booking Link</h3>
-      <p class="text-sm text-slate-500 mb-4">Share this with clients</p>
-      <input readonly value="https://srrel.app/${state.profile?.slug}" class="w-full border border-border rounded-lg p-2 text-center text-sm mb-4" />
-      <button onclick="navigator.clipboard.writeText('https://srrel.app/${state.profile?.slug}'); toast('Copied!')" class="bg-brand text-white px-4 py-2 rounded-lg text-sm font-semibold w-full">Copy Link</button>
-    </div>`;
-}
 
-// 6. INIT
-window.addEventListener('DOMContentLoaded', () => {
-  setTimeout(() => {
-    $('#loader-screen').classList.add('hidden');
-    $('#app').classList.remove('opacity-0');
-    bootstrap();
-  }, 1200);
-});
-</script>
+    <!-- APP CONTAINER -->
+    <div id="app" class="opacity-0 transition-opacity duration-500"></div>
+
+    <!-- MODAL & TOAST CONTAINERS -->
+    <div id="modal-root"></div>
+    <div id="toast-root" class="fixed bottom-6 right-6 z-[100] flex flex-col gap-2"></div>
+
+    <!-- Scripts -->
+    <script src="api.js"></script>
+    <script src="app.js"></script>
 </body>
-</html>
+      </html>
