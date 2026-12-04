@@ -38,19 +38,14 @@
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
   html { font-family: 'Inter', system-ui, sans-serif; }
   body { background: #FFFFFF; color: #0F172A; overflow-x: hidden; }
-  
-  /* Custom Scrollbar */
   ::-webkit-scrollbar { width: 8px; height: 8px; }
   ::-webkit-scrollbar-thumb { background: #E2E8F0; border-radius: 4px; }
   
-  /* Animation Delays */
   .delay-1 { animation-delay: 0.1s; opacity: 0; }
   .delay-2 { animation-delay: 0.2s; opacity: 0; }
   .delay-3 { animation-delay: 0.3s; opacity: 0; }
   .delay-4 { animation-delay: 0.4s; opacity: 0; }
-  .delay-5 { animation-delay: 0.5s; opacity: 0; }
 
-  /* SRREL Logo Typography */
   .srrel-logo {
     font-weight: 900;
     letter-spacing: -2px;
@@ -62,15 +57,9 @@
   .srrel-logo span { color: #0F172A; }
   .srrel-logo .highlight { color: #FF5E00; }
 
-  /* Loader Screen */
   #loader-screen {
-    position: fixed;
-    inset: 0;
-    background: #FFFFFF;
-    z-index: 9999;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    position: fixed; inset: 0; background: #FFFFFF; z-index: 9999;
+    display: flex; align-items: center; justify-content: center;
     transition: opacity 0.6s ease-out, visibility 0.6s;
   }
   #loader-screen.hidden { opacity: 0; visibility: hidden; }
@@ -78,9 +67,7 @@
 </head>
 <body class="min-h-screen">
 
-<!-- ═══════════════════════════════════════════════════════════════════════
-     ANIMATED LOADER (SRREL Logo Intro)
-════════════════════════════════════════════════════════════════════════ -->
+<!-- LOADER -->
 <div id="loader-screen">
   <div class="srrel-logo scaleIn text-5xl md:text-7xl">
     <span>S</span><span>R</span><span>R</span><span>E</span><span class="highlight">L</span>
@@ -133,41 +120,29 @@ const apiService = (() => {
 
   return {
     async loginWithGoogleDemo() {
-      // [SUPABASE-READY] Replace with supabase.auth.signInWithOAuth({ provider: 'google' })
       await delay(500);
       write(KEYS.session, { user: read(KEYS.profile, null), loggedInAt: Date.now() });
       return { data: true, error: null };
     },
     async getSession() {
-      // [SUPABASE-READY] Replace with supabase.auth.getSession()
       return read(KEYS.session, null);
     },
     async logout() {
-      // [SUPABASE-READY] Replace with supabase.auth.signOut()
       localStorage.removeItem(KEYS.session);
     },
     async fetchBookings() {
-      // [SUPABASE-READY] Replace with supabase.from('bookings').select('*')
       await delay(150);
       return { data: read(KEYS.bookings, []), error: null };
     },
     async createBooking(payload) {
-      // [SUPABASE-READY] Replace with supabase.from('bookings').insert(payload)
       await delay(200);
       const b = read(KEYS.bookings, []); b.push({ id: uid(), status: 'pending', ...payload }); write(KEYS.bookings, b);
       return { data: true, error: null };
     },
     async updateBookingStatus(id, status) {
-      // [SUPABASE-READY] Replace with supabase.from('bookings').update({status}).eq('id', id)
       await delay(100);
       const b = read(KEYS.bookings, []); const i = b.findIndex(x => x.id === id);
       if (i > -1) { b[i].status = status; write(KEYS.bookings, b); }
-      return { data: true, error: null };
-    },
-    async deleteBooking(id) {
-      // [SUPABASE-READY] Replace with supabase.from('bookings').delete().eq('id', id)
-      await delay(100);
-      write(KEYS.bookings, read(KEYS.bookings, []).filter(x => x.id !== id));
       return { data: true, error: null };
     },
     async fetchServices() {
@@ -181,9 +156,8 @@ const apiService = (() => {
   };
 })();
 
-
 /* ═══════════════════════════════════════════════════════════════════════
-   ██ 2. UTILITIES & UI HELPERS ██
+   ██ 2. UTILITIES ██
 ════════════════════════════════════════════════════════════════════════ */
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -215,7 +189,6 @@ function openModal(html) {
 }
 const closeModal = () => { $('#modal-root').innerHTML = ''; };
 
-/* Policy Modal */
 function openPolicyModal(type) {
   const policies = {
     privacy: { title: 'Privacy Policy', content: 'At SRREL, we take your privacy seriously. We only collect necessary data (name, email) to provide booking services. We never sell your data.' },
@@ -233,17 +206,27 @@ function openPolicyModal(type) {
   `);
 }
 
-
 /* ═══════════════════════════════════════════════════════════════════════
-   ██ 3. ROUTER & STATE ██
+   ██ 3. STATE & ROUTER ██
 ════════════════════════════════════════════════════════════════════════ */
 const state = {
   page: 'landing',
   profile: null,
   bookings: [],
   services: [],
-  sidebarOpen: false
 };
+
+// মূল ফাংশন যা বাটন ক্লিকে কাজ করবে
+async function handleLogin() {
+  const btn = document.getElementById('login-btn');
+  if(btn) {
+    btn.disabled = true;
+    btn.innerHTML = 'Signing in...';
+  }
+  await apiService.loginWithGoogleDemo();
+  toast('Welcome back! 👋');
+  bootstrap(); // সেশন চেক করে ড্যাশবোর্ডে নিয়ে যাবে
+}
 
 async function bootstrap() {
   const session = await apiService.getSession();
@@ -259,34 +242,28 @@ async function bootstrap() {
   }
 }
 
-
-/* ═══════════════════════════════════════════════════════════════════════
-   ██ 4. MAIN RENDER ██
-════════════════════════════════════════════════════════════════════════ */
 function renderApp() {
-  if (state.page === 'landing' || state.page === 'login' || state.page === 'signup') {
+  if (state.page === 'landing') {
     renderLanding();
   } else {
     renderDashboard();
   }
 }
 
-
 /* ═══════════════════════════════════════════════════════════════════════
-   ██ 5. LANDING PAGE (with Login/Signup & Footer) ██
+   ██ 4. LANDING PAGE ██
 ════════════════════════════════════════════════════════════════════════ */
 function renderLanding() {
   $('#app').innerHTML = `
     <div class="min-h-screen flex flex-col animate-fadeIn">
-      
-      <!-- TOP NAVIGATION -->
+      <!-- NAV -->
       <nav class="border-b border-border px-6 md:px-12 py-4 flex items-center justify-between sticky top-0 bg-white/90 backdrop-blur z-40 animate-slideDown">
-        <div class="srrel-logo text-3xl cursor-pointer" onclick="state.page='landing'; renderApp();">
+        <div class="srrel-logo text-3xl cursor-pointer">
           <span>S</span><span>R</span><span>R</span><span>E</span><span class="highlight">L</span>
         </div>
         <div class="flex items-center gap-4">
-          <button onclick="state.page='login'; renderApp();" class="text-sm font-semibold text-slate-600 hover:text-ink transition">Log In</button>
-          <button onclick="state.page='signup'; renderApp();" class="text-sm font-semibold bg-brand text-white px-5 py-2.5 rounded-lg hover:opacity-90 transition shadow-sm">Sign Up Free</button>
+          <button onclick="handleLogin()" class="text-sm font-semibold text-slate-600 hover:text-ink transition">Log In</button>
+          <button onclick="handleLogin()" class="text-sm font-semibold bg-brand text-white px-5 py-2.5 rounded-lg hover:opacity-90 transition shadow-sm">Sign Up Free</button>
         </div>
       </nav>
 
@@ -299,14 +276,11 @@ function renderLanding() {
           Your bookings,<br class="hidden md:block"> <span class="text-brand">finally simple.</span>
         </h1>
         <p class="text-lg text-slate-500 max-w-xl mx-auto mb-10 animate-fadeInUp delay-3">
-          A lightweight GoHighLevel alternative. Share one link, let clients book, and manage everything from a clean dashboard. No bloat. No learning curve.
+          A lightweight GoHighLevel alternative. Share one link, let clients book, and manage everything from a clean dashboard.
         </p>
         <div class="flex flex-col sm:flex-row gap-3 justify-center animate-fadeInUp delay-4">
-          <button onclick="state.page='login'; renderApp();" class="inline-flex items-center justify-center gap-2 bg-ink text-white px-7 py-4 rounded-xl font-semibold hover:opacity-90 transition shadow-lg">
-            Get Started
-          </button>
-          <button onclick="state.page='login'; renderApp();" class="inline-flex items-center justify-center gap-2 border border-border bg-white text-ink px-7 py-4 rounded-xl font-semibold hover:bg-surface transition">
-            View Demo
+          <button id="login-btn" onclick="handleLogin()" class="inline-flex items-center justify-center gap-2 bg-ink text-white px-7 py-4 rounded-xl font-semibold hover:opacity-90 transition shadow-lg">
+            Continue with Google (Demo)
           </button>
         </div>
 
@@ -366,9 +340,8 @@ function renderLanding() {
     </div>`;
 }
 
-
 /* ═══════════════════════════════════════════════════════════════════════
-   ██ 6. DASHBOARD ██
+   ██ 5. DASHBOARD ██
 ════════════════════════════════════════════════════════════════════════ */
 const NAV = [
   { id: 'overview', label: 'Overview', icon: '📊' },
@@ -379,7 +352,7 @@ const NAV = [
 
 function renderDashboard() {
   $('#app').innerHTML = `
-    <div class="min-h-screen flex animate-fadeIn">
+    <div class="min-h-screen flex animate-fadeIn bg-surface">
       <!-- SIDEBAR -->
       <aside id="sidebar" class="fixed md:static z-40 inset-y-0 left-0 w-64 bg-white border-r border-border flex flex-col -translate-x-full md:translate-x-0 transition-transform duration-300">
         <div class="px-6 py-5 border-b border-border flex items-center">
@@ -393,21 +366,21 @@ function renderDashboard() {
           `).join('')}
         </nav>
         <div class="p-3 border-t border-border">
-          <button id="logout-btn" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-surface transition">
+          <button onclick="handleLogout()" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-surface transition">
             <span>↩️</span><span>Logout</span>
           </button>
         </div>
       </aside>
 
       <!-- MAIN CONTENT -->
-      <div class="flex-1 min-w-0 flex flex-col">
-        <header class="sticky top-0 z-20 bg-white/80 backdrop-blur border-b border-border px-4 md:px-8 py-3 flex items-center justify-between gap-3 animate-slideDown">
+      <div class="flex-1 min-w-0 flex flex-col h-screen overflow-hidden">
+        <header class="sticky top-0 z-20 bg-white border-b border-border px-4 md:px-8 py-3 flex items-center justify-between gap-3 animate-slideDown shrink-0">
           <div class="flex items-center gap-3">
             <button id="menu-toggle" class="md:hidden p-2 rounded-lg hover:bg-surface">☰</button>
             <h2 id="page-title" class="font-bold text-lg">Overview</h2>
           </div>
           <div class="flex items-center gap-3">
-            <button id="new-booking" class="hidden sm:inline-flex items-center gap-2 bg-brand text-white px-4 py-2 rounded-lg text-sm font-semibold hover:opacity-90 transition shadow-sm">
+            <button onclick="openBookingModal()" class="hidden sm:inline-flex items-center gap-2 bg-brand text-white px-4 py-2 rounded-lg text-sm font-semibold hover:opacity-90 transition shadow-sm">
               <span>+</span> New Booking
             </button>
             <div class="flex items-center gap-2 pl-3 border-l border-border">
@@ -419,21 +392,22 @@ function renderDashboard() {
             </div>
           </div>
         </header>
-        <main id="page-content" class="p-4 md:p-8 flex-1 bg-surface"></main>
+        <main id="page-content" class="p-4 md:p-8 flex-1 overflow-y-auto"></main>
       </div>
     </div>`;
 
   $$('.nav-btn').forEach(b => b.addEventListener('click', () => go(b.dataset.nav)));
-  $('#logout-btn').addEventListener('click', async () => {
-    await apiService.logout(); toast('Logged out', 'info'); bootstrap();
-  });
-  $('#new-booking').addEventListener('click', openBookingModal);
   $('#menu-toggle').addEventListener('click', () => {
-    const s = $('#sidebar');
-    s.classList.toggle('-translate-x-full');
+    $('#sidebar').classList.toggle('-translate-x-full');
   });
 
   go('overview');
+}
+
+async function handleLogout() {
+  await apiService.logout();
+  toast('Logged out', 'info');
+  bootstrap();
 }
 
 function go(page) {
@@ -451,8 +425,10 @@ async function renderPage() {
   state.bookings = (await apiService.fetchBookings()).data;
   state.services = (await apiService.fetchServices()).data;
   const c = $('#page-content');
+  
+  // রি-এনিমেশন ট্রিক
   c.classList.remove('animate-fadeInUp');
-  void c.offsetWidth; // trigger reflow
+  void c.offsetWidth; 
   c.classList.add('animate-fadeInUp');
 
   if (state.page === 'overview') c.innerHTML = pageOverview();
@@ -462,9 +438,8 @@ async function renderPage() {
   wirePage();
 }
 
-
 /* ═══════════════════════════════════════════════════════════════════════
-   ██ 7. DASHBOARD PAGES ██
+   ██ 6. PAGE RENDERS ██
 ════════════════════════════════════════════════════════════════════════ */
 function pageOverview() {
   const today = new Date().toISOString().split('T')[0];
@@ -632,18 +607,16 @@ function openBookingModal() {
   });
 }
 
-
 /* ═══════════════════════════════════════════════════════════════════════
-   ██ 8. INITIALIZATION ██
+   ██ 7. INITIALIZATION ██
 ════════════════════════════════════════════════════════════════════════ */
 window.addEventListener('DOMContentLoaded', () => {
-  // Hide loader after animation
   setTimeout(() => {
     document.getElementById('loader-screen').classList.add('hidden');
     document.getElementById('app').classList.remove('opacity-0');
-    bootstrap();
-  }, 1500); // 1.5 seconds logo intro
+    bootstrap(); // ওয়েবসাইট শুরু
+  }, 1500);
 });
 </script>
 </body>
-  </html>
+                                                                                  </html>
