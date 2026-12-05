@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SRREL — Freelancer Booking Software</title>
-    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -16,15 +15,13 @@
             }
         }
     </script>
-    <!-- Custom CSS -->
     <link rel="stylesheet" href="style.css">
 </head>
 <body class="min-h-screen bg-white text-ink">
 
-    <!-- LOGO LOADER -->
+    <!-- LOADER -->
     <div id="loader-screen">
-        <div class="animate-scaleIn">
-            <!-- SVG Logo -->
+        <div class="animate-scaleIn text-center">
             <svg width="200" height="50" viewBox="0 0 150 40" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M10 20H30M35 10L45 20H90M95 20H120L130 30M100 20H105" stroke="#0F172A" stroke-width="4" stroke-linecap="round"/>
                 <circle cx="70" cy="20" r="4" fill="#0F172A"/>
@@ -33,15 +30,153 @@
         </div>
     </div>
 
-    <!-- APP CONTAINER -->
-    <div id="app" class="opacity-0 transition-opacity duration-500"></div>
+    <!-- ========================================== -->
+    <!-- 1. LANDING PAGE (Full Design & Footer)     -->
+    <!-- ========================================== -->
+    <div id="landing-page" class="hidden min-h-screen flex flex-col animate-fadeIn">
+        <nav class="border-b border-border px-6 md:px-12 py-4 flex items-center justify-between sticky top-0 bg-white/90 backdrop-blur z-40">
+            <div class="srrel-logo flex items-center"><span class="text-2xl font-black tracking-tighter">SRREL</span><span class="w-2 h-2 bg-brand rounded-full ml-1"></span></div>
+            <div class="flex items-center gap-4">
+                <button onclick="showPage('login-page')" class="text-sm font-bold text-slate-600 hover:text-ink transition">Log In</button>
+                <button onclick="showPage('login-page')" class="text-sm font-bold bg-brand text-white px-5 py-2.5 rounded-xl hover:bg-orange-600 transition shadow-lg">Sign Up Free</button>
+            </div>
+        </nav>
+
+        <main class="flex-1 max-w-6xl w-full mx-auto px-6 md:px-12 pt-24 pb-32 text-center">
+            <div class="inline-block px-4 py-1.5 rounded-full bg-orange-50 text-brand text-sm font-bold mb-8 border border-orange-200 animate-fadeInUp delay-1">
+                ✨ The Modern GoHighLevel Alternative
+            </div>
+            <h1 class="text-5xl md:text-7xl font-extrabold tracking-tight leading-[1.1] mb-6 animate-fadeInUp delay-2">
+                Your bookings,<br class="hidden md:block"> <span class="text-brand">finally simple.</span>
+            </h1>
+            <p class="text-xl text-slate-500 max-w-2xl mx-auto mb-10 animate-fadeInUp delay-3">
+                Share one link, let clients book their own sessions, and manage everything from a beautifully clean dashboard.
+            </p>
+            <div class="flex flex-col sm:flex-row gap-4 justify-center animate-fadeInUp delay-4">
+                <button onclick="showPage('login-page')" class="bg-ink text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-slate-800 transition shadow-xl">
+                    Start for free
+                </button>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="border-t border-border bg-surface mt-auto">
+            <div class="max-w-6xl mx-auto px-6 md:px-12 py-12">
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-8 mb-12">
+                    <div class="col-span-2 md:col-span-1">
+                        <div class="text-2xl font-black tracking-tighter mb-4">SRREL</div>
+                        <p class="text-sm text-slate-500 mb-4">The simplest booking platform for modern freelancers.</p>
+                        <div class="text-xs text-slate-400 font-medium">© 2024 SRREL Inc.</div>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-sm mb-4">Product</h4>
+                        <ul class="space-y-3 text-sm text-slate-500 font-medium">
+                            <li><a href="#" class="hover:text-brand transition">Features</a></li>
+                            <li><a href="#" class="hover:text-brand transition">Pricing</a></li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-sm mb-4">Company</h4>
+                        <ul class="space-y-3 text-sm text-slate-500 font-medium">
+                            <li><a href="#" class="hover:text-brand transition">About Us</a></li>
+                            <li><a href="#" class="hover:text-brand transition">Contact</a></li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-sm mb-4">Legal</h4>
+                        <ul class="space-y-3 text-sm text-slate-500 font-medium">
+                            <li><a href="#" class="hover:text-brand transition">Privacy Policy</a></li>
+                            <li><a href="#" class="hover:text-brand transition">Terms of Service</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 2. LOGIN PAGE (Clean Design)               -->
+    <!-- ========================================== -->
+    <div id="login-page" class="hidden min-h-screen flex animate-fadeIn bg-white">
+        <!-- Left side Form -->
+        <div class="flex-1 flex items-center justify-center p-6">
+            <div class="w-full max-w-md">
+                <div class="mb-10 cursor-pointer" onclick="showPage('landing-page')">
+                    <span class="text-3xl font-black tracking-tighter">SRREL</span><span class="w-2.5 h-2.5 bg-brand rounded-full inline-block ml-1"></span>
+                </div>
+                <h2 class="text-3xl font-extrabold mb-2">Welcome back</h2>
+                <p class="text-slate-500 mb-8">Enter your details to access your dashboard.</p>
+                
+                <button onclick="handleLogin()" class="w-full flex items-center justify-center gap-3 bg-white border border-border py-3 rounded-xl font-bold hover:bg-surface transition mb-6 shadow-sm">
+                    <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.7-6.1 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2c-2 1.5-4.5 2.4-7.2 2.4-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C40.9 35.9 44 30.5 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+                    Continue with Google
+                </button>
+
+                <div class="relative flex items-center justify-center mb-6">
+                    <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-border"></div></div>
+                    <div class="relative bg-white px-4 text-xs font-semibold text-slate-400 uppercase">Or email</div>
+                </div>
+
+                <form id="login-form" class="space-y-4">
+                    <div><label class="text-xs font-bold text-slate-500 mb-1 block">Email</label><input name="email" type="email" required class="w-full border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand transition" /></div>
+                    <div><label class="text-xs font-bold text-slate-500 mb-1 block">Password</label><input name="password" type="password" required class="w-full border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand transition" /></div>
+                    <button type="submit" class="w-full bg-ink text-white py-3.5 rounded-xl font-bold hover:bg-slate-800 transition shadow-lg mt-2">Sign In</button>
+                </form>
+            </div>
+        </div>
+        <!-- Right side Graphic -->
+        <div class="hidden lg:flex flex-1 bg-ink items-center justify-center p-12 relative overflow-hidden">
+            <div class="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-brand via-transparent to-transparent"></div>
+            <div class="relative z-10 text-center text-white">
+                 <h2 class="text-4xl font-extrabold mb-4">Book smarter,<br/>not harder.</h2>
+                 <p class="text-slate-400 max-w-sm mx-auto">Join thousands of freelancers using SRREL to automate their scheduling.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 3. DASHBOARD PAGE                          -->
+    <!-- ========================================== -->
+    <div id="dashboard-page" class="hidden min-h-screen flex bg-surface animate-fadeIn">
+        <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/40 z-40 hidden md:hidden"></div>
+
+        <aside id="sidebar" class="fixed md:static z-50 inset-y-0 left-0 w-64 bg-white border-r border-border flex flex-col -translate-x-full md:translate-x-0 transition-transform duration-300">
+            <div class="px-6 py-5 border-b border-border flex items-center cursor-pointer" onclick="go('overview')">
+                <span class="text-2xl font-black tracking-tighter">SRREL</span><span class="w-2 h-2 bg-brand rounded-full ml-1"></span>
+            </div>
+            <nav id="sidebar-nav" class="flex-1 p-3 space-y-1">
+                <!-- Nav items loaded via JS -->
+            </nav>
+            <div class="p-4 border-t border-border">
+                <button onclick="handleLogout()" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-600 hover:bg-red-50 hover:text-red-600 transition">
+                    <span>↩️</span> Logout
+                </button>
+            </div>
+        </aside>
+
+        <div class="flex-1 flex flex-col h-screen overflow-hidden w-full">
+            <header class="sticky top-0 z-30 bg-white/80 backdrop-blur border-b border-border px-4 md:px-8 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleSidebar()" class="md:hidden p-2 rounded-lg hover:bg-surface text-xl">☰</button>
+                    <h2 id="page-title" class="font-bold text-lg">Overview</h2>
+                </div>
+                <div class="flex items-center gap-4">
+                    <button onclick="openBookingModal()" class="hidden sm:flex bg-brand text-white px-4 py-2 rounded-lg text-sm font-semibold hover:opacity-90 transition shadow-sm">+ New Booking</button>
+                    <div class="flex items-center gap-2 pl-4 border-l border-border">
+                        <div id="profile-avatar" class="w-9 h-9 rounded-full bg-brand/10 text-brand flex items-center justify-center font-bold text-sm">U</div>
+                        <div id="profile-name" class="hidden sm:block text-sm font-semibold">User</div>
+                    </div>
+                </div>
+            </header>
+            <main id="page-content" class="p-4 md:p-8 flex-1 overflow-y-auto w-full"></main>
+        </div>
+    </div>
 
     <!-- MODAL & TOAST CONTAINERS -->
     <div id="modal-root"></div>
     <div id="toast-root" class="fixed bottom-6 right-6 z-[100] flex flex-col gap-2"></div>
 
-    <!-- Scripts -->
     <script src="api.js"></script>
     <script src="app.js"></script>
 </body>
-      </html>
+    </html>
